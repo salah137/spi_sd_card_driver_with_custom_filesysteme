@@ -19,6 +19,8 @@
 
 #define MAP_LBA_ADD 16
 
+#define MAX_MAP_ENTRIES \
+  ((uint32_t)((SEC_DATA_SIZE - sizeof(file_index_list)) / sizeof(file_index_t)))
 
 typedef struct {
   uint32_t magic;                  
