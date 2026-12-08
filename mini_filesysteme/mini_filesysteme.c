@@ -5,8 +5,17 @@
 #include "string.h"
 #include <stddef.h>
 #include <stdint.h>
-#include <stdio.h>
 #include <sys/types.h>
+#include "../dump_heap/dump_heap.h"
+
+uint8_t sd_card_heap[1024] __attribute__((aligned(8))) = {0};
+
+my_heap_t sd_heap = {
+    .start = &sd_card_heap[0],
+    .end = &sd_card_heap[0] + sizeof(sd_card_heap),
+    .pos = &sd_card_heap[0],
+};
+
 
 // TODO: initialize this...
 static device_cfg_t *cfg;
@@ -14,7 +23,7 @@ static device_cfg_t *cfg;
 static file_index_list *file_map;
 static sd_node_sector_t *rcv_buff;
 
-static file_index_t *file_to_be_s;
+//static file_index_t *file_to_be_s;
 
 static uint8_t cs_pin;
 
@@ -24,6 +33,8 @@ extern int sd_write_single_block(uint8_t cs, uint32_t lba,
                                  const uint8_t *buf512);
 extern int sd_read_single_block(uint8_t cs, uint32_t lba,
                                 const uint8_t *buf512);
+extern void *allocate_dumb(my_heap_t *heap, size_t size);
+extern uint16_t destroy_dumb(my_heap_t *heap);
 
 static int format_map_sector(uint8_t cs, uint32_t map_lba) {
   sd_node_sector_t sec;
@@ -37,16 +48,18 @@ static int format_map_sector(uint8_t cs, uint32_t map_lba) {
 static void initialize_mem(void) {
   init_count += 1;
   if (rcv_buff == NULL) {
-    rcv_buff = (sd_node_sector_t *)malloc(sizeof(sd_node_sector_t));
+    rcv_buff = (sd_node_sector_t *)allocate_dumb(&sd_heap,sizeof(sd_node_sector_t));
   }
 
+  /* 
   if (file_to_be_s == NULL) {
 
-    file_to_be_s = (file_index_t *)malloc(sizeof(file_index_t));
+    file_to_be_s = (file_index_t *)allocate_dumb(&sd_heap,sizeof(file_index_t));
   }
+   */
 
   if (cfg == NULL) {
-    cfg = (device_cfg_t *)malloc(sizeof(device_cfg_t));
+    cfg = (device_cfg_t *)allocate_dumb(&sd_heap,sizeof(device_cfg_t));
   }
 }
 
@@ -259,10 +272,10 @@ int create_file(char *file_name) {
     if (idx == -1)
       return -1;
 
-    *(file_to_be_s) = *(file_map->files[idx]);
+    //*(file_to_be_s) = *(file_map->files[idx]);
 
     file_map->files[idx]->file_name = file_name;
-    file_to_be_s->file_name = file_name;
+   // file_to_be_s->file_name = file_name;
 
     if (sd_read_single_block(cs_pin, file_map->files[idx]->start_lba,
                              (uint8_t *)rcv_buff) != 0) {
