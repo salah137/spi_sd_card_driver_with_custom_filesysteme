@@ -26,7 +26,6 @@ extern int sd_read_single_block(uint8_t cs, uint32_t lba,
                                 const uint8_t *buf512);
 
 static int format_map_sector(uint8_t cs, uint32_t map_lba) {
-  printf("WHE ARE HER \n");
   sd_node_sector_t sec;
   memset(&sec, 0, sizeof(sec));
   sec.next_lba = SEC_NO_NEXT;
@@ -38,18 +37,15 @@ static int format_map_sector(uint8_t cs, uint32_t map_lba) {
 static void initialize_mem(void) {
   init_count += 1;
   if (rcv_buff == NULL) {
-    printf("rcv buff allocated \n");
     rcv_buff = (sd_node_sector_t *)malloc(sizeof(sd_node_sector_t));
   }
 
   if (file_to_be_s == NULL) {
-    printf("rcv buff allocated file_to_be_s \n");
 
     file_to_be_s = (file_index_t *)malloc(sizeof(file_index_t));
   }
 
   if (cfg == NULL) {
-    printf("rcv buff allocated cfg \n");
     cfg = (device_cfg_t *)malloc(sizeof(device_cfg_t));
   }
 }
@@ -127,18 +123,11 @@ void *search_for_file_by_name(char *file_name) {
 
     file_map = (file_index_list *)rcv_buff->data;
     if (file_map->files == NULL || file_map->len > MAX_MAP_ENTRIES) {
-      printf("''''''''''''''''''''''''' \n");
-      if (file_map->files == NULL) {
-        printf("file_map->files == NULL \n");
-      }
-      if (file_map->len > MAX_MAP_ENTRIES) {
-        printf("file_map->len > MAX_MAP_ENTRIES \n");
-      }
+
       format_map_sector(cs_pin, MAP_LBA_ADD);
       return (void *)0;
     }
     for (uint32_t i = 0; i < file_map->len; i++) {
-      printf("hoooo \n");
       if (strcmp(file_map->files[i]->file_name, file_name) == 0) {
         return (void *)file_map->files[i];
       }
@@ -198,7 +187,6 @@ int read_file(char *file_name, uint8_t *dst, uint32_t len) {
     return -1;
 
   void *f = search_for_file_by_name(file_name);
-  printf("f => %d \n", (int)f);
 
   if (f == (void *)-1) {
     return -1;
@@ -227,7 +215,6 @@ int read_file(char *file_name, uint8_t *dst, uint32_t len) {
                    ? len - rcvd_bits
                    : rcv_buff->payload_len;
       for (uint32_t j = 0; j < to_rcv; j++) {
-        printf(" j => %d\n", j);
         *(dst + rcvd_bits + j) = rcv_buff->data[j];
       }
 
@@ -250,9 +237,7 @@ int create_file(char *file_name) {
   }
   initialize_mem();
 
-  printf("going into search_for_file_by_name \n");
   void *f = search_for_file_by_name(file_name);
-  printf("f => %d \n", (int)f);
 
   if (f == (void *)-1) {
     return -1;
@@ -262,17 +247,14 @@ int create_file(char *file_name) {
     return -1;
   }
 
-  file_index_t *file = (file_index_t *)file;
   uint32_t searching_for_sec = 0;
 
-  printf("cfg->free_blocks_len => %d \n", cfg->free_blocks_len);
 
   if (cfg->free_blocks_len != 0) {
     searching_for_sec = cfg->free_blocks[0];
   }
 
   if (searching_for_sec != 0) {
-    printf("searching_for_sec != 0");
     int idx = search_for_file_index_in_list(searching_for_sec);
     if (idx == -1)
       return -1;
@@ -305,7 +287,6 @@ int create_file(char *file_name) {
     cfg_save(cs_pin, cfg);
 
   } else {
-    printf("searching_for_sec == 0 \n");
 
     uint32_t lba_add = MAP_LBA_ADD;
 
@@ -313,7 +294,6 @@ int create_file(char *file_name) {
       if (sd_read_single_block(cs_pin, lba_add, (uint8_t *)rcv_buff) != 0) {
         return -1;
       }
-      printf("lb_add => %d \n", lba_add);
       file_map = (file_index_list *)rcv_buff->data;
       uint32_t count =
           (rcv_buff->payload_len < sizeof(uint32_t))
@@ -323,7 +303,6 @@ int create_file(char *file_name) {
 
       uint32_t list_size = (uint32_t)sizeof(uint32_t) +
                            (count + 1U) * (uint32_t)sizeof(file_index_t);
-      printf("list_size => %d \n", list_size);
       if (list_size > SEC_DATA_SIZE) {
         if (rcv_buff->next_lba != SEC_NO_NEXT) {
           lba_add = rcv_buff->next_lba;
@@ -366,13 +345,6 @@ int create_file(char *file_name) {
         file_map->files[count]->start_lba = data_lba;
         file_map->len += 1;
 
-        printf("------------file_map->files[count]->file_name => %s \n",
-               file_map->files[count]->file_name);
-        printf("------------file_map->files[count]->file_id => %d \n",
-               file_map->files[count]->file_id);
-        printf("------------file_map->files[count]->start_lba => %d \n",
-               file_map->files[count]->start_lba);
-
         count += 1U;
         rcv_buff->payload_len =
             (uint32_t)sizeof(uint32_t) + count * (uint32_t)sizeof(file_index_t);
@@ -383,14 +355,7 @@ int create_file(char *file_name) {
         if (cfg_save(cs_pin, cfg) != 0) {
           return -1;
         }
-        printf("file_map->files[count]->file_name => %s \n",
-               file_map->files[count - 1]->file_name);
-        printf("file_map->files[count]->file_id => %d \n",
-               file_map->files[count - 1]->file_id);
-        printf("file_map->files[count]->start_lba => %d \n",
-               file_map->files[count - 1]->start_lba);
-        printf("file_map->files[count]->start_lba => %d \n", file_map->len);
-
+     
         format_map_sector(cs_pin, file_map->files[count - 1]->start_lba);
 
         lba_add = 0U;
@@ -403,24 +368,18 @@ int create_file(char *file_name) {
 
 static int write(uint32_t start, uint32_t len, uint8_t *buff,
                  file_index_t *file) {
-  printf("file->start_lba %d\n", file->start_lba);
   uint32_t start_lba = file->start_lba;
   uint32_t c = 0;
-  printf("MAMMAMIUAAA 1 \n");
-
-  printf("start_lba %d \n", start_lba);
 
   while (c + SEC_DATA_SIZE <= start) {
     if (sd_read_single_block(cs_pin, start_lba, (const uint8_t *)rcv_buff) !=
         0) {
-      printf("prb 1 \n");
       return -1;
     }
 
     c += rcv_buff->payload_len;
 
     if (rcv_buff->next_lba == SEC_NO_NEXT) {
-      printf("prb SEC_NO_NEXT \n");
       return -1;
     }
 
@@ -428,7 +387,6 @@ static int write(uint32_t start, uint32_t len, uint8_t *buff,
   }
 
   if (sd_read_single_block(cs_pin, start_lba, (const uint8_t *)rcv_buff) != 0) {
-    printf("prb 2 \n");
     return -1;
   }
 
@@ -441,7 +399,6 @@ static int write(uint32_t start, uint32_t len, uint8_t *buff,
     st = current_idx == 0 ? start - c : 0;
 
     if (st == 0) {
-      printf("zxzd \n");
       format_map_sector(cs_pin, start_lba);
     }
 
@@ -449,23 +406,19 @@ static int write(uint32_t start, uint32_t len, uint8_t *buff,
                                   ? (len - current_idx)
                                   : (SEC_DATA_SIZE - st);
 
-    printf("bytes_to_write %d \n", bytes_to_write);
 
     for (uint32_t k = 0; k < bytes_to_write; k++) {
-      printf("current_idx + k %d \n", current_idx + k);
       rcv_buff->data[st + k] = buff[current_idx + k];
     }
 
     current_idx += bytes_to_write;
 
     uint32_t new_end = st + bytes_to_write;
-    printf("new_end => %d \n", new_end);
 
     if (new_end > rcv_buff->payload_len) {
       rcv_buff->payload_len = new_end;
     }
 
-    printf("rcv_buff->payload_len %d \n", rcv_buff->payload_len);
 
     if (rcv_buff->next_lba == SEC_NO_NEXT && current_idx < len) {
       rcv_buff->next_lba = cfg->available_lba;
@@ -475,7 +428,6 @@ static int write(uint32_t start, uint32_t len, uint8_t *buff,
     }
 
     if (sd_write_single_block(cs_pin, start_lba, (uint8_t *)rcv_buff) != 0) {
-      printf("prb 3 \n");
       return -1;
     }
 
@@ -484,7 +436,6 @@ static int write(uint32_t start, uint32_t len, uint8_t *buff,
       if (start_lba != SEC_NO_NEXT) {
         if (sd_read_single_block(cs_pin, start_lba,
                                  (const uint8_t *)rcv_buff) != 0) {
-          printf("prb 4 \n");
           return -1;
         }
       }
@@ -518,7 +469,6 @@ int write_to_file_by_name(char *file_name, uint32_t start, uint32_t len,
 
   void *f = search_for_file_by_name(file_name);
 
-  printf("f => %p\n", f);
 
   if (f == (void *)-1) {
     return -1;
@@ -529,96 +479,28 @@ int write_to_file_by_name(char *file_name, uint32_t start, uint32_t len,
   }
 
   file_index_t *file = (file_index_t *)f;
-  printf("file => %p\n", file);
 
   return write(start, len, buff, file);
 }
 
-int delete_file_by_name(char *file_name) {
-  if (file_map != NULL)
-    printf("file_map->len => %d \n", file_map->len);
-
-  uint32_t target_lba = MAP_LBA_ADD;
-  uint8_t to_be_deleted = 0;
-  uint8_t found_idx = 0;
-
-  if (sd_read_single_block(cs_pin, MAP_LBA_ADD, (uint8_t *)file_map)) {
-  }
-
-  while (target_lba != SEC_NO_NEXT) {
-    if (sd_read_single_block(cs_pin, target_lba, (uint8_t *)rcv_buff) != 0) {
-      return -1;
-    }
-    target_lba = rcv_buff->next_lba;
-
-    file_map = (file_index_list *)rcv_buff->data;
-    if (file_map->files == NULL || file_map->len > MAX_MAP_ENTRIES) {
-      printf("''''''''''''''''''''''''' \n");
-      if (file_map->files == NULL) {
-        printf("file_map->files == NULL \n");
-      }
-      if (file_map->len > MAX_MAP_ENTRIES) {
-        printf("file_map->len > MAX_MAP_ENTRIES \n");
-      }
-      format_map_sector(cs_pin, MAP_LBA_ADD);
-      return 0;
-    }
-    for (uint32_t i = 0; i < file_map->len; i++) {
-      if (strcmp(file_map->files[i]->file_name, file_name) == 0) {
-        to_be_deleted = 1;
-        found_idx = i;
-        break;
-      }
-    }
-  }
-
-  uint32_t map_lba = target_lba;
-
-  if (to_be_deleted == 1) {
-    if (found_idx != 0) {
-      while (map_lba != SEC_NO_NEXT) {
-        uint32_t st = map_lba == target_lba ? found_idx : 0;
-        uint32_t cap = rcv_buff->next_lba != SEC_NO_NEXT
-                           ? SEC_DATA_SIZE
-                           : (file_map->len - 1) & (SEC_DATA_SIZE);
-        for (uint32_t i = st; i < cap; i++) {
-            if(i != (cap - 1)){
-                
-            }
-        }
-      }
-    }
-  }
-
-  return 0;
-}
-
-#define INITIAL_FREE_BLOCKS_CAP 17U
-
 int delete_file_by_name_chained(const char *file_name) {
-  if (file_name == NULL || file_name[0] == '\0' || cfg == NULL) {
+  if (!file_name || !file_name[0] || !cfg || !rcv_buff) {
+    return -1;
+  }
+  if (cfg->free_blocks_len >= MAX_FREE_LBAS) {
     return -1;
   }
 
-  if (cfg->free_blocks == NULL) {
-    cfg->free_blocks_len = 0U;
-    cfg->free_blocks =
-        (uint32_t *)calloc(INITIAL_FREE_BLOCKS_CAP, sizeof(uint32_t));
-    if (cfg->free_blocks == NULL) {
-      return -1;
-    }
-  }
-
-  sd_node_sector_t sec;
   uint32_t cur_lba = MAP_LBA_ADD;
 
   while (cur_lba != SEC_NO_NEXT) {
-    if (sd_read_single_block(cs_pin, cur_lba, (uint8_t *)&sec) != 0) {
+    if (sd_read_single_block(cs_pin, cur_lba, (uint8_t *)rcv_buff) != 0) {
       return -1;
     }
 
-    file_index_list *sec_map = (file_index_list *)sec.data;
-    if (sec_map->files == NULL) {
+    uint32_t next_lba = rcv_buff->next_lba;
+    file_index_list *sec_map = (file_index_list *)rcv_buff->data;
+    if (!sec_map->files) {
       return -1;
     }
 
@@ -627,29 +509,26 @@ int delete_file_by_name_chained(const char *file_name) {
 
     for (uint32_t i = 0U; i < count; i++) {
       file_index_t *entry = sec_map->files[i];
-      if (entry != NULL && entry->file_name != NULL &&
-          strcmp(entry->file_name, file_name) == 0) {
-        /* 1. Reclaim head block LBA into free_blocks */
-        cfg->free_blocks[cfg->free_blocks_len] = entry->start_lba;
-        cfg->free_blocks_len += 1U;
+      if (entry && entry->file_name && strcmp(entry->file_name, file_name) == 0) {
+        uint32_t reclaimed_lba = entry->start_lba;
 
-        /* 2. Remove entry and shift remaining pointers left in this map sector */
-        for (uint32_t j = i; j + 1U < sec_map->len; j++) {
+        for (uint32_t j = i; j + 1U < count; j++) {
           sec_map->files[j] = sec_map->files[j + 1U];
         }
-        sec_map->len -= 1U;
+        sec_map->len = count - 1U;
         sec_map->files[sec_map->len] = NULL;
 
-        /* 3. Persist updated map sector and config */
-        if (sd_write_single_block(cs_pin, cur_lba, (const uint8_t *)&sec) !=
+        if (sd_write_single_block(cs_pin, cur_lba, (const uint8_t *)rcv_buff) !=
             0) {
           return -1;
         }
+
+        cfg->free_blocks[cfg->free_blocks_len++] = reclaimed_lba;
         return cfg_save(cs_pin, cfg);
       }
     }
 
-    cur_lba = sec.next_lba;
+    cur_lba = next_lba;
   }
 
   return -1;

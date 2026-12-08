@@ -19,6 +19,12 @@
 
 #define MAP_LBA_ADD 16
 
+#define INITIAL_FREE_BLOCKS_CAP 17U
+
+#define CFG_SECTOR_SIZE   512U
+#define CFG_HEADER_FIXED  (sizeof(uint32_t) * 3U + sizeof(uint8_t) + sizeof(uint32_t) * 2U)
+#define MAX_FREE_LBAS     ((CFG_SECTOR_SIZE - 25U) / sizeof(uint32_t))
+
 #define MAX_MAP_ENTRIES \
   ((uint32_t)((SEC_DATA_SIZE - sizeof(file_index_list)) / sizeof(file_index_t)))
 
@@ -49,7 +55,7 @@ typedef struct {
   uint8_t  seq;
   uint32_t boot_count;
   uint32_t available_lba;
-  uint32_t* free_blocks;
+  uint32_t free_blocks[MAX_FREE_LBAS];
   uint32_t free_blocks_len;
   uint32_t crc32;
 } device_cfg_t;
