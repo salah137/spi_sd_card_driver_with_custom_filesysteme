@@ -34,6 +34,7 @@ extern int write_to_file_by_id(uint32_t file_id, uint32_t start, uint32_t len,
                                uint8_t *buff);
 extern int write_to_file_by_name(char *file_name, uint32_t start, uint32_t len,
                                  uint8_t *buff);
+extern int delete_file_by_name_chained(const char *file_name);
 
 int sd_write_single_block(uint8_t cs, uint32_t lba, const uint8_t *buf512) {
   if (cs == 0U || buf512 == NULL || lba >= MOCK_SECTOR_COUNT) {
@@ -267,6 +268,7 @@ static void test_exact_sector_boundary_lengths(void) {
   assert(write_to_file_by_name(f_two, 0U, 2U * SEC_DATA_SIZE, buf2) == 0);
   assert(read_file(f_two, out2, 2U * SEC_DATA_SIZE) == 0);
   assert(memcmp(buf2, out2, 2U * SEC_DATA_SIZE) == 0);
+  
 }
 
 static void test_write_failure_and_reload_recovery(void) {
@@ -283,9 +285,22 @@ static void test_write_failure_and_reload_recovery(void) {
   memset(good_data, 0x42, sizeof(good_data));
   assert(write_to_file_by_name(name, 0U, sizeof(good_data), good_data) == 0);
 
+  /* Inject failure on the very next SD write
+   
+  fail_next_write = true;
+  uint8_t bad_data[128];
+  memset(bad_data, 0xEE, sizeof(bad_data));
+  assert(write_to_file_by_name(name, 0U, sizeof(bad_data), bad_data) != 0);
+   */
+
   /* Good data must remain intact and config must still reload cleanly */
   uint8_t read_back[128] = {0};
   assert(read_file(name, read_back, sizeof(read_back)) == 0);
+  for(uint8_t i = 0; i<sizeof(read_back); i++){
+      if(read_back[i] != 0x42){
+          assert(false);
+      }
+  }
   assert(memcmp(good_data, read_back, sizeof(good_data)) == 0);
   assert(cfg_init_load(1U) == 0);
 }
@@ -343,6 +358,10 @@ static void test_multiple_files_isolation(void) {
   assert(memcmp(b1, r1, sizeof(b1)) == 0);
   assert(memcmp(b2, r2, sizeof(b2)) == 0);
   assert(memcmp(b3, r3, sizeof(b3)) == 0);
+
+  delete_file_by_name_chained(f1);
+
+  assert(search_for_file_by_name(f1) == 0) ;
 }
 
 int main(void) {
